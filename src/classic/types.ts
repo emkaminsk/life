@@ -39,6 +39,19 @@ export interface ClassicSummary {
   finalStatus: LifeStatus;
 }
 
+/** A board cell as the hover tooltip shows it. */
+export interface ClassicCellInfo {
+  x: number;
+  y: number;
+  alive: boolean;
+  /** Live cells among the 8 around it (edges wrap around). */
+  neighbours: number;
+  /** Alive after the next generation under the current rule. */
+  nextAlive: boolean;
+  /** Neighbour counts that keep it alive (alive) or bring it to life (dead). */
+  counts: number[];
+}
+
 /**
  * One classic game, driven by GameControls through app.ts's control proxy.
  * - begin() sets up generation 0 and starts running unless `startPaused`
@@ -62,6 +75,8 @@ export interface ClassicSession extends ControllableGame {
   /** Fit the canvas into the available CSS pixels. */
   fit(availW: number, availH: number): void;
   getGeneration(): number;
+  /** The cell under a pointer position (client coordinates); null outside the board or without one. */
+  cellInfoAt(clientX: number, clientY: number): ClassicCellInfo | null;
   isOver(): boolean;
   /** Remove every listener and timer. */
   destroy(): void;

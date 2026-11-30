@@ -2,8 +2,17 @@ import { i18n } from '../i18n/i18n';
 import { ClassicRenderer } from './ClassicRenderer';
 import { LifeEngine, type LifeStatus } from './LifeEngine';
 import { isPatternId, PATTERNS } from './patterns';
-import { CONWAY_RULE, describeRule, findPreset, formatRule, parseRule, ruleOrConway, type Translate } from './rules';
-import type { ClassicConfig, ClassicSession, ClassicSummary } from './types';
+import {
+  CONWAY_RULE,
+  describeRule,
+  findPreset,
+  formatRule,
+  parseRule,
+  ruleOrConway,
+  type Translate,
+  toDigits,
+} from './rules';
+import type { ClassicCellInfo, ClassicConfig, ClassicSession, ClassicSummary } from './types';
 import './classic.css';
 
 type Notice = Exclude<LifeStatus, 'active'> | 'patternTooBig' | null;
@@ -330,6 +339,18 @@ export function createClassicSession(
       draw();
     },
     getGeneration: () => engine?.generation ?? 0,
+    cellInfoAt(clientX: number, clientY: number): ClassicCellInfo | null {
+      const cell = engine && renderer.cellAt(clientX, clientY);
+      if (!engine || !cell) return null;
+      const alive = engine.get(cell.x, cell.y);
+      return {
+        ...cell,
+        alive,
+        neighbours: engine.neighbours(cell.x, cell.y),
+        nextAlive: engine.willLive(cell.x, cell.y),
+        counts: toDigits(alive ? engine.rule.survive : engine.rule.birth),
+      };
+    },
     isOver: () => over,
     destroy(): void {
       halt();

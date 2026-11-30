@@ -260,4 +260,32 @@ describe('performance', () => {
     const perStep = (performance.now() - t0) / runs;
     expect(perStep).toBeLessThan(25);
   });
+
+  it('neighbours() counts live cells around a cell, wrapping at the edges', () => {
+    const e = conway(5, 5);
+    put(e, [
+      [0, 0],
+      [1, 0],
+      [4, 4],
+      [2, 2],
+    ]);
+    expect(e.neighbours(0, 0)).toBe(2); // (1,0) and (4,4) across both edges
+    expect(e.neighbours(1, 1)).toBe(3); // (0,0), (1,0), (2,2)
+    expect(e.neighbours(3, 3)).toBe(2); // (2,2), (4,4)
+    expect(e.neighbours(2, 2)).toBe(0); // the cell itself does not count
+  });
+
+  it('willLive() predicts exactly what step() does', () => {
+    for (const text of ['B3/S23', 'B36/S23', 'B2/S']) {
+      Random.seed(7);
+      const e = new LifeEngine(12, 9, rule(text));
+      e.randomFill(0.4);
+      const predicted: boolean[] = [];
+      for (let y = 0; y < e.height; y++) for (let x = 0; x < e.width; x++) predicted.push(e.willLive(x, y));
+      e.step();
+      const actual: boolean[] = [];
+      for (let y = 0; y < e.height; y++) for (let x = 0; x < e.width; x++) actual.push(e.get(x, y));
+      expect(actual).toEqual(predicted);
+    }
+  });
 });

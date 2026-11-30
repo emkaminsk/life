@@ -74,6 +74,23 @@ export class LifeEngine {
     this.history = 0;
   }
 
+  /** Live cells among the 8 around (x, y); edges wrap around. */
+  neighbours(x: number, y: number): number {
+    let n = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if ((dx || dy) && this.get(x + dx, y + dy)) n++;
+      }
+    }
+    return n;
+  }
+
+  /** Will (x, y) be alive after the next step() under the current rule? */
+  willLive(x: number, y: number): boolean {
+    const mask = this.get(x, y) ? this.rule.survive : this.rule.birth;
+    return ((mask >> this.neighbours(x, y)) & 1) === 1;
+  }
+
   /** Flip a cell; returns its new state. */
   toggle(x: number, y: number): boolean {
     const alive = !this.get(x, y);

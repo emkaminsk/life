@@ -67,6 +67,22 @@ export interface ClassicKeys {
     oscillating: string;
     patternTooBig: string;
   };
+  /** Hover tooltip over a board cell. */
+  tooltip: {
+    alive: string;
+    dead: string;
+    neighbours: string;
+    neighboursValue: string;
+    next: string;
+    survives: string;
+    dies: string;
+    born: string;
+    staysEmpty: string;
+    survivesWith: string;
+    bornWith: string;
+    counts: string;
+    never: string;
+  };
 }
 
 export const en: ClassicKeys = {
@@ -135,6 +151,21 @@ export const en: ClassicKeys = {
     oscillating: '🔁 The board flips back and forth between two pictures (period 2).',
     patternTooBig: 'The pattern does not fit on this board.',
   },
+  tooltip: {
+    alive: '⬛ Live cell',
+    dead: '⬜ Empty cell',
+    neighbours: 'Live neighbours',
+    neighboursValue: '{0} of 8',
+    next: 'Next generation',
+    survives: '✅ stays alive',
+    dies: '💀 dies',
+    born: '🌱 comes to life',
+    staysEmpty: '⬜ stays empty',
+    survivesWith: 'Survives with',
+    bornWith: 'Comes to life with',
+    counts: '{0} neighbours',
+    never: 'never',
+  },
 };
 
 export const pl: ClassicKeys = {
@@ -200,9 +231,25 @@ export const pl: ClassicKeys = {
     population: 'Żywe komórki',
     rule: 'Reguła',
     drawHint: '✏️ Pauza: dotknij komórki, aby ją włączyć lub wyłączyć, albo przeciągnij, aby malować.',
-    extinct: '💀 Wszystkie komórki zginęły. Naciśnij Resetuj, aby obejrzeć ten sam start jeszcze raz, albo Zakończ Grę, aby wybrać inny.',
+    extinct:
+      '💀 Wszystkie komórki zginęły. Naciśnij Resetuj, aby obejrzeć ten sam start jeszcze raz, albo Zakończ Grę, aby wybrać inny.',
     stable: '🪨 Nic się już nie zmienia: plansza zamarła (martwa natura).',
     oscillating: '🔁 Plansza przeskakuje tam i z powrotem między dwoma obrazkami (okres 2).',
     patternTooBig: 'Wzór nie mieści się na tej planszy.',
+  },
+  tooltip: {
+    alive: '⬛ Żywa komórka',
+    dead: '⬜ Pusta komórka',
+    neighbours: 'Żywi sąsiedzi',
+    neighboursValue: '{0} z 8',
+    next: 'Następne pokolenie',
+    survives: '✅ przeżyje',
+    dies: '💀 zginie',
+    born: '🌱 ożyje',
+    staysEmpty: '⬜ pozostanie pusta',
+    survivesWith: 'Przeżywa przy',
+    bornWith: 'Ożywa przy',
+    counts: '{0} sąsiadach',
+    never: 'nigdy',
   },
 };

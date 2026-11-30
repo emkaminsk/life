@@ -313,4 +313,29 @@ describe('ClassicSession', () => {
     session.destroy();
     expect(panel.childElementCount).toBe(0);
   });
+
+  it('cellInfoAt() describes the cell under the pointer: neighbours and the next generation', () => {
+    expect(session.cellInfoAt(5, 5)).toBeNull(); // no board yet
+    session.begin(draw, { startPaused: true });
+    for (const x of [3, 4, 5]) canvas.dispatchEvent(pointer('pointerdown', x * 10 + 5, 55)); // a blinker
+    expect(session.cellInfoAt(45, 55)).toEqual({
+      x: 4,
+      y: 5,
+      alive: true,
+      neighbours: 2,
+      nextAlive: true,
+      counts: [2, 3],
+    });
+    expect(session.cellInfoAt(35, 55)).toMatchObject({ alive: true, neighbours: 1, nextAlive: false });
+    expect(session.cellInfoAt(45, 45)).toEqual({
+      x: 4,
+      y: 4,
+      alive: false,
+      neighbours: 3,
+      nextAlive: true,
+      counts: [3],
+    });
+    expect(session.cellInfoAt(15, 15)).toMatchObject({ alive: false, neighbours: 0, nextAlive: false });
+    expect(session.cellInfoAt(-5, 5)).toBeNull();
+  });
 });
