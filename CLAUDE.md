@@ -163,12 +163,8 @@ Once the board is initialized (`Game.initializeBoard()`), configuration is **loc
 Rationale: Students need consistent parameters throughout an experiment to understand cause-effect.
 
 ### 5. Visual Feedback System
-Three flash types rendered by `Renderer`:
-- **Red flash**: Combat damage or mushroom poisoning
-- **Green flash**: Reproduction or birth
-- **Yellow flash**: Fruit consumption
-
-Flashes are non-blocking and last ~1 second. Implement in `Renderer.addVisualEffect()`.
+- **Combat bolt** (`Renderer.addCombatMark()`): one red zig-zag between each fighting pair. Round-scoped, not timed: shown after the combat phase, fades during the next round's movement animation, replaced by the next combat phase (`CombatSystem` calls `clearCombatMarks()`), so it stays readable at any speed and while paused.
+- **Flashes** (`Renderer.addVisualEffect()`, ~1 s wall-clock fade): red = mushroom poisoning, green = reproduction or birth, yellow = fruit consumption.
 
 ## Common Development Tasks
 

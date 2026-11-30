@@ -4,7 +4,7 @@ import { Human } from '../entities/Human';
 import { Wolf } from '../entities/Wolf';
 import { Dog } from '../entities/Dog';
 import { Fruit } from '../entities/Fruit';
-import { EntityType, type VisualEffect } from '../types';
+import { EntityType, type CombatMark, type VisualEffect } from '../types';
 import { DEFAULT_CONFIG } from '../config';
 import type { AnimationSystem, MovementPath } from './AnimationSystem';
 import { debugLog } from '../utils/debug';
@@ -31,6 +31,17 @@ const EFFECT_STYLE: Record<VisualEffect['type'], { color: string; maxAlpha: numb
   reproduction: { color: 'rgb(0, 255, 0)', maxAlpha: 0.5 }, // green: reproduction / birth
   eating: { color: 'rgb(255, 255, 0)', maxAlpha: 0.55 }, // yellow: fruit eaten
 };
+
+/** Combat bolt: white halo under a red core, so it reads on any emoji or flash. */
+const BOLT_CORE_COLOR = '#d40000';
+const BOLT_HALO_COLOR = '#ffffff';
+/** Bolt spans this part of the centre-to-centre line (0 = first fighter's centre). */
+const BOLT_FROM = 0.22;
+const BOLT_TO = 0.78;
+/** Zig-zag offset perpendicular to the line, in cells. */
+const BOLT_AMPLITUDE = 0.16;
+/** Opacity left at the end of the next round's movement (the bolt is then replaced). */
+const BOLT_MIN_ALPHA = 0.35;
 
 /** If an external animation frame was rendered this recently, the effect loop does not draw. */
 const EXTERNAL_FRAME_GRACE_MS = 100;
@@ -85,6 +96,8 @@ export class Renderer {
 
   /** Active visual effects, at most one per cell (newest wins). */
   private visualEffects: Map<number, VisualEffect>;
+  /** Fights of the latest combat phase (replaced each round, not timed). */
+  private combatMarks: CombatMark[] = [];
 
   private injuredThreshold: number;
 
@@ -140,6 +153,7 @@ export class Renderer {
     this.touchedList = new Int32Array(cells);
     this.touchedCount = 0;
     this.visualEffects.clear();
+    this.combatMarks = [];
     this.markAllCells();
 
     debugLog(
@@ -390,12 +404,88 @@ export class Renderer {
     this.ensureEffectLoop();
   }
 
-  /** Remove all flashes (cells are redrawn clean on the next render). */
+  /** Remove all flashes and combat bolts (cells are redrawn clean on the next render). */
   clearVisualEffects(): void {
     for (const idx of this.visualEffects.keys()) {
       this.markDirty(idx % this.gridWidth, Math.floor(idx / this.gridWidth));
     }
     this.visualEffects.clear();
+    this.clearCombatMarks();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Combat marks
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Show a fight as a bolt between two cells. It is not timed: it stays until
+   * clearCombatMarks() (the next combat phase), fading during the next movement.
+   */
+  addCombatMark(mark: CombatMark): void {
+    const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < this.gridWidth && y < this.gridHeight;
+    if (!inside(mark.x1, mark.y1) || !inside(mark.x2, mark.y2)) return;
+    this.combatMarks.push({ ...mark });
+    this.markCombatMarkCells(mark);
+  }
+
+  /** Remove all bolts; the cells they covered are redrawn clean on the next render. */
+  clearCombatMarks(): void {
+    for (const mark of this.combatMarks) this.markCombatMarkCells(mark);
+    this.combatMarks = [];
+  }
+
+  getCombatMarkCount(): number {
+    return this.combatMarks.length;
+  }
+
+  /** Mark the bounding block of a bolt dirty (2×1, 1×2, or 2×2 for diagonal fights). */
+  private markCombatMarkCells(mark: CombatMark): void {
+    for (let y = Math.min(mark.y1, mark.y2); y <= Math.max(mark.y1, mark.y2); y++) {
+      for (let x = Math.min(mark.x1, mark.x2); x <= Math.max(mark.x1, mark.x2); x++) this.markDirty(x, y);
+    }
+  }
+
+  /** Redraw the cells under every bolt this frame (needed while it fades or sprites pass). */
+  private prepareCombatMarks(): void {
+    for (const mark of this.combatMarks) this.markCombatMarkCells(mark);
+  }
+
+  /** Zig-zag bolt between the two cell centres, over everything else on the board. */
+  private drawCombatMarks(alpha: number): void {
+    if (this.combatMarks.length === 0) return;
+    const ctx = this.ctx;
+    const s = this.cellPx;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (let pass = 0; pass < 2; pass++) {
+      const halo = pass === 0;
+      ctx.strokeStyle = halo ? BOLT_HALO_COLOR : BOLT_CORE_COLOR;
+      ctx.lineWidth = halo ? Math.max(3, s * 0.22) : Math.max(1.5, s * 0.1);
+      ctx.beginPath();
+      for (const mark of this.combatMarks) this.traceBolt(mark, s);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private traceBolt(mark: CombatMark, s: number): void {
+    const ax = (mark.x1 + 0.5) * s;
+    const ay = (mark.y1 + 0.5) * s;
+    const dx = (mark.x2 - mark.x1) * s;
+    const dy = (mark.y2 - mark.y1) * s;
+    const len = Math.hypot(dx, dy) || 1;
+    // unit normal × amplitude (in device px)
+    const nx = (-dy / len) * BOLT_AMPLITUDE * s;
+    const ny = (dx / len) * BOLT_AMPLITUDE * s;
+    const at = (t: number, k: number): [number, number] => [ax + dx * t + nx * k, ay + dy * t + ny * k];
+    const mid = (BOLT_FROM + BOLT_TO) / 2;
+    const step = (BOLT_TO - BOLT_FROM) / 6;
+    this.ctx.moveTo(...at(BOLT_FROM, 0));
+    this.ctx.lineTo(...at(mid - step, 1));
+    this.ctx.lineTo(...at(mid + step, -1));
+    this.ctx.lineTo(...at(BOLT_TO, 0));
   }
 
   getActiveEffectCount(): number {
@@ -491,6 +581,7 @@ export class Renderer {
     this.flushTouched();
     const time = Date.now();
     this.prepareEffects(time);
+    this.prepareCombatMarks();
 
     const w = this.gridWidth;
     for (let i = 0; i < this.dirtyCount; i++) {
@@ -503,6 +594,7 @@ export class Renderer {
     this.dirtyCount = 0;
 
     this.drawVisualEffects(time);
+    this.drawCombatMarks(1);
     this.countFrame();
     this.ensureEffectLoop();
   }
@@ -568,6 +660,7 @@ export class Renderer {
 
     const time = Date.now();
     this.prepareEffects(time);
+    this.prepareCombatMarks();
 
     const w = this.gridWidth;
     for (let i = 0; i < this.dirtyCount; i++) {
@@ -587,6 +680,8 @@ export class Renderer {
     paths.forEach(this.drawMover);
 
     this.drawVisualEffects(time);
+    // Last round's fights fade out as this round's movement plays.
+    this.drawCombatMarks(1 - (1 - BOLT_MIN_ALPHA) * animationSystem.getProgress());
     this.countFrame();
     this.ensureEffectLoop();
   }

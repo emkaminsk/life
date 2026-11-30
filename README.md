@@ -47,7 +47,7 @@ Game of Life is an educational simulation that creates a simple ecosystem with h
 
 - **Round-Based Processing**: Seven-phase execution order (Movement → Combat → Eating → Reproduction → Death → Birth → Plant Spawning)
 - **Configurable Parameters**: Comprehensive control over health, damage, reproduction rates, age mortality, perception range, and more
-- **Visual Feedback**: Color-coded flashes for combat (red), reproduction (green), and eating (yellow) events
+- **Visual Feedback**: A red bolt between creatures that just fought, and color-coded flashes for poisoning (red), reproduction (green), and eating (yellow)
 - **Real-Time Statistics**: Live population counts, pregnancy tracking, and population graphs
 - **Interactive Controls**: Pause, step-by-step execution, continuous simulation with adjustable speed
 - **Genetics & Energy**: Every human carries six heritable genes (max health, strength, metabolism, greed, caution, longevity = aging rate); health doubles as energy and changes behaviour (hungry humans seek food, well-fed ones reproduce more)
@@ -268,7 +268,8 @@ Each round executes in this fixed order:
 - 🍄 Mushroom = Poisonous (damages -40 HP)
 - 🤰 Pregnant woman emoji = Pregnant female
 - 💔 Broken heart overlay = Injured creature (health below the injured threshold, default 50% of max health)
-- Red flash = Combat or poisoning
+- Red bolt between two creatures = They fought last round (a bolt to an empty cell: that fighter died)
+- Red flash = Mushroom poisoning
 - Green flash = Reproduction or birth
 - Yellow flash = Fruit consumption
 
