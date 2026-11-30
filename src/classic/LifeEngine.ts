@@ -25,6 +25,9 @@ export class LifeEngine {
   population = 0;
   /** Cells that changed in the last step. */
   lastChanged = 0;
+  /** Cells born / died in the last step (lastBorn + lastDied = lastChanged). */
+  lastBorn = 0;
+  lastDied = 0;
 
   private cells: Uint8Array;
   private previous: Uint8Array;
@@ -84,6 +87,25 @@ export class LifeEngine {
     this.history = 0;
   }
 
+  /** Copy of the current cells (for restore()). */
+  snapshot(): Uint8Array {
+    return this.cells.slice();
+  }
+
+  /** Put back cells from snapshot() as generation 0, without history. */
+  restore(cells: Uint8Array): void {
+    this.cells.set(cells);
+    let population = 0;
+    for (const cell of cells) population += cell;
+    this.population = population;
+    this.generation = 0;
+    this.history = 0;
+    this.sameAsTwoBack = false;
+    this.lastChanged = 0;
+    this.lastBorn = 0;
+    this.lastDied = 0;
+  }
+
   /** Every cell alive with probability `density` (0–1), drawn from Random. */
   randomFill(density: number): void {
     let population = 0;
@@ -118,7 +140,7 @@ export class LifeEngine {
     const out = this.previous; // two generations before the new one: overwritten by it
     const birth = this.rule.birth;
     const survive = this.rule.survive;
-    let changed = 0;
+    let born = 0;
     let diffTwoBack = 0;
     let population = 0;
     for (let y = 0; y < height; y++) {
@@ -140,7 +162,7 @@ export class LifeEngine {
         const i = row + x;
         const alive = cur[i];
         const next = ((alive ? survive : birth) >> n) & 1;
-        if (next !== alive) changed++;
+        if (next > alive) born++;
         if (next !== out[i]) diffTwoBack++;
         out[i] = next;
         population += next;
@@ -148,8 +170,13 @@ export class LifeEngine {
     }
     this.previous = cur;
     this.cells = out;
+    // population = old + born − died
+    const died = this.population + born - population;
+    const changed = born + died;
     this.population = population;
     this.lastChanged = changed;
+    this.lastBorn = born;
+    this.lastDied = died;
     this.history++;
     this.sameAsTwoBack = this.history >= 2 && diffTwoBack === 0;
     this.generation++;

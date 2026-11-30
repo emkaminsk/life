@@ -76,7 +76,7 @@ export class GameControls {
   }
 
   /**
-   * No game on the board (after Reset / Finish or before the first start).
+   * No game on the board (after Finish, briefly during Reset, or before the first start).
    * Halts at once: stop() does not complete a half-animated round (R12).
    */
   setIdle(): void {

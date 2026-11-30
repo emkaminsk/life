@@ -166,7 +166,7 @@ The solution must enable exploration-based learning where students discover prin
 
 3.8.4 "Run Free" button starts continuous simulation at configured speed
 
-3.8.5 "Finish Game" button halts the simulation immediately (no extra round when pressed mid-animation) and shows the end-of-game summary (end reason `userFinished`). "New experiment" in the summary returns to the configuration panel; "Back to board" keeps the final board visible (only Reset / Finish stay enabled; Finish reopens the summary)
+3.8.5 "Finish Game" ("Zakończ Grę") ends the game: it halts the simulation immediately (no extra round when pressed mid-animation) and shows the end-of-game summary (end reason `userFinished`, or the earlier reason when the game had already ended by itself). This summary has no "Back to board": "New experiment", ×, Esc or a click outside it all return to the configuration panel ("Konfiguracja Gry"), with the previous values kept. Works the same in classic mode (3.21.5)
 
 3.8.6 Speed slider controls simulation speed: Slow (500ms/round), Medium (200ms/round), Fast (50ms/round)
 
@@ -174,11 +174,11 @@ The solution must enable exploration-based learning where students discover prin
 
 3.8.8 All controls disabled during round execution to prevent state corruption
 
-3.8.9 "Reset" halts immediately and returns straight to the configuration panel, without a summary
+3.8.9 "Reset" ("Resetuj") halts immediately (no extra round) and puts the board back exactly as it was at round 0 (the same creatures with the same genomes and health, or the same manual layout), shown **paused** at round 0 with "Run One Round" focused. The configuration stays locked; statistics, graph, trait chart, alerts and the challenge restart from round 0. No summary. Also works after the game ended. Because the simulation is random, the replay usually unfolds differently from the same start
 
 3.8.10 Ctrl+Enter (Cmd+Enter) in the configuration panel starts the game. Two start buttons: **Start** (runs continuously) and **Start paused** (board ready at round 0, the student steps round by round). Both work for random and manual setup and for classic mode
 
-3.8.11 **Automatic end**: after every round the game ends by itself and shows the summary when
+3.8.11 **Automatic end**: after every round the game ends by itself and shows the summary (with "Back to board", which keeps the final board visible; then only Reset and Finish Game are enabled) when
   - `humansExtinct`: there are no humans (males + females = 0) at the end of a round ≥ 1, including a game started without humans, or
   - `humansSafe` (literal rule): no wolves, no mushrooms, at least one human, and round ≥ 10 (disabled while a challenge is active), or
   - `challengeComplete` / `challengeFailed`: see 3.20.
@@ -391,7 +391,9 @@ survive 300 rounds; clear all wolves and mushrooms at the same time; 100 births;
 
 3.21.3 Start: random fill with a density slider (5–90%), a centred pattern (glider, LWSS, pulsar, R-pentomino, Gosper glider gun, acorn, diehard, pentadecathlon), or drawing cells by click/tap while paused (drawing always starts paused).
 
-3.21.4 The same controls (step, run, speed, finish, reset) drive the classic board. A panel shows generation, live cells and the rule explained in words. When the population dies out the game ends; still lifes and period-2 oscillators show a notice.
+3.21.4 The same controls (step, run, speed, finish, reset) drive the classic board. A panel shows generation, live cells and the rule explained in words. When the population dies out the game ends and the classic summary is shown; still lifes and period-2 oscillators show a notice. Reset puts back generation 0 (cells drawn before the first generation count as the start) and stays paused.
+
+3.21.5 **Classic summary** (on Finish Game and when the population dies out): how the game ended, the rule, board size, generations played, cells born, cells died (only changes made by the rule, not hand-drawn cells), live cells at the start and at the end, the most live cells at the same time (and in which generation), the share of the board alive at the start and end, and the final state (still changing / still life / period 2 / died out).
 
 ### 3.22 Responsive Layout
 
@@ -713,7 +715,7 @@ Acceptance Criteria:
 - "Finish Game" button visible during simulation
 - Clicking button stops simulation immediately (no extra round)
 - End-of-game summary displays (what happened, population thresholds, causes of death, conclusions)
-- "New experiment" in the summary displays the configuration panel; "Back to board" keeps the final board
+- Closing the summary ("New experiment", ×, Esc) displays the configuration panel
 - Previous configuration values retained
 - Statistics reset to zero
 - Graph cleared

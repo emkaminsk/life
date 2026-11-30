@@ -1,3 +1,5 @@
+import type { LifeStatus } from '../../classic/LifeEngine';
+import type { ClassicSummary } from '../../classic/types';
 import type { ChallengeStatus } from '../../core/challenges';
 import type { DeathCause, EndReason, Species } from '../../core/simulationEvents';
 
@@ -78,6 +80,21 @@ export interface SummaryKeys {
     wolvesExtinct: string;
     dogsExtinctTitle: string;
     dogsExtinct: string;
+  };
+
+  /** Classic Life summary (facts only). */
+  classic: {
+    endReason: Record<ClassicSummary['endReason'], string>;
+    rule: string;
+    board: string;
+    generations: string;
+    born: string;
+    died: string;
+    liveCells: string;
+    peak: string;
+    filled: string;
+    countHint: string;
+    finalStatus: Record<LifeStatus, string>;
   };
 
   overcrowding: {
@@ -208,6 +225,28 @@ export const en: SummaryKeys = {
     wolvesExtinct: 'There are no wolves left on the board',
     dogsExtinctTitle: 'ℹ️ Dogs Extinct',
     dogsExtinct: 'There are no dogs left on the board',
+  },
+
+  classic: {
+    endReason: {
+      extinct: 'The game is over: all cells have died.',
+      userFinished: 'You finished the game.',
+    },
+    rule: 'Rule: {0}',
+    board: 'Board: {0} × {1} cells',
+    generations: 'Generations played: {0}',
+    born: 'Cells born: {0}',
+    died: 'Cells died: {0}',
+    liveCells: 'Live cells: {0} at the start, {1} at the end',
+    peak: 'Most live cells at the same time: {0} (generation {1})',
+    filled: 'Part of the board alive: {0}% at the start, {1}% at the end',
+    countHint: 'Born and died count only the cells changed by the rule, not the cells you drew.',
+    finalStatus: {
+      active: 'At the end the board was still changing.',
+      stable: 'At the end nothing changed any more: the board froze into a still life.',
+      oscillating: 'At the end the board flipped back and forth between two pictures (period 2).',
+      extinct: 'At the end no live cells were left.',
+    },
   },
 
   overcrowding: {
@@ -341,6 +380,28 @@ export const pl: SummaryKeys = {
     wolvesExtinct: 'Na planszy nie ma już wilków',
     dogsExtinctTitle: 'ℹ️ Psy wyginęły',
     dogsExtinct: 'Na planszy nie ma już psów',
+  },
+
+  classic: {
+    endReason: {
+      extinct: 'Koniec gry: wszystkie komórki obumarły.',
+      userFinished: 'Gra została zakończona.',
+    },
+    rule: 'Reguła: {0}',
+    board: 'Plansza: {0} × {1} komórek',
+    generations: 'Rozegrane pokolenia: {0}',
+    born: 'Narodzone komórki: {0}',
+    died: 'Obumarłe komórki: {0}',
+    liveCells: 'Żywe komórki: {0} na początku, {1} na końcu',
+    peak: 'Najwięcej żywych komórek naraz: {0} (pokolenie {1})',
+    filled: 'Żywa część planszy: {0}% na początku, {1}% na końcu',
+    countHint: 'Narodziny i śmierci liczą tylko komórki zmienione przez regułę, a nie komórki narysowane ręcznie.',
+    finalStatus: {
+      active: 'Na końcu plansza wciąż się zmieniała.',
+      stable: 'Na końcu nic się już nie zmieniało: plansza zamarła (martwa natura).',
+      oscillating: 'Na końcu plansza przełączała się między dwoma obrazkami (okres 2).',
+      extinct: 'Na końcu nie została żadna żywa komórka.',
+    },
   },
 
   overcrowding: {

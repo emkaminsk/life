@@ -66,6 +66,31 @@ describe('LifeEngine basics', () => {
     expect(e.population).toBe(3);
   });
 
+  it('counts births and deaths per step; snapshot/restore puts back generation 0', () => {
+    const e = conway(5, 5);
+    put(e, [
+      [1, 2],
+      [2, 2],
+      [3, 2],
+    ]);
+    const start = e.snapshot();
+    e.step();
+    expect(e.lastBorn).toBe(2);
+    expect(e.lastDied).toBe(2);
+    e.step();
+    e.step();
+    e.restore(start);
+    expect(e.generation).toBe(0);
+    expect(e.population).toBe(3);
+    expect(alive(e)).toEqual(['1,2', '2,2', '3,2']);
+    expect(e.lastBorn).toBe(0);
+    expect(e.status()).toBe('active'); // no history after a restore
+    e.step();
+    expect(alive(e)).toEqual(['2,1', '2,2', '2,3']); // the snapshot was a copy
+    e.restore(start);
+    expect(alive(e)).toEqual(['1,2', '2,2', '3,2']);
+  });
+
   it('a block is a still life (stable, 0 changes)', () => {
     const e = conway(6, 6);
     put(e, [

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ClassicSummary } from '../../src/classic/types';
 import { summarize } from '../../src/core/gameSummary';
 import type { RoundRecord } from '../../src/core/simulationEvents';
 import { I18n } from '../../src/i18n/i18n';
@@ -194,6 +195,67 @@ describe('SummaryDialog', () => {
     expect(dialog.isOpen()).toBe(false);
     expect(onClose).toHaveBeenCalledTimes(4);
     expect(onNewGame).not.toHaveBeenCalled();
+  });
+
+  it('final: hides "Back to board" and every way of closing calls onNewGame', () => {
+    const onNewGame = vi.fn();
+    const onClose = vi.fn();
+    dialog.onNewGame = onNewGame;
+    dialog.onClose = onClose;
+    const summary = summarize(history, 'userFinished');
+
+    dialog.show(summary, { final: true });
+    expect(button('Back to board').hidden).toBe(true);
+    (mount.querySelector('.close-btn') as HTMLButtonElement).click();
+    dialog.show(summary, { final: true });
+    mount.querySelector('h2')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    dialog.show(summary, { final: true });
+    button('New experiment').click();
+    expect(onNewGame).toHaveBeenCalledTimes(3);
+    expect(onClose).not.toHaveBeenCalled();
+
+    dialog.show(summary); // not final again: Back to board is back
+    expect(button('Back to board').hidden).toBe(false);
+    button('Back to board').click();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('renders a classic Life summary and re-renders it on language change', () => {
+    const classic: ClassicSummary = {
+      mode: 'classic',
+      endReason: 'extinct',
+      rule: 'B3/S23',
+      width: 10,
+      height: 20,
+      generations: 42,
+      born: 130,
+      died: 150,
+      initialPopulation: 20,
+      finalPopulation: 0,
+      peakPopulation: { value: 35, generation: 7 },
+      finalStatus: 'extinct',
+    };
+    dialog.show(classic);
+    const text = mount.textContent ?? '';
+    expect(text).toContain('all cells have died');
+    expect(text).toContain("Rule: Conway's Life (B3/S23)");
+    expect(text).toContain('Board: 10 × 20 cells');
+    expect(text).toContain('Generations played: 42');
+    expect(text).toContain('Cells born: 130');
+    expect(text).toContain('Cells died: 150');
+    expect(text).toContain('Live cells: 20 at the start, 0 at the end');
+    expect(text).toContain('Most live cells at the same time: 35 (generation 7)');
+    expect(text).toContain('Part of the board alive: 10% at the start, 0% at the end');
+    expect(mount.querySelector('.summary-thresholds')).toBeNull(); // ecosystem-only sections
+    expect(mount.querySelector('.summary-deaths')).toBeNull();
+
+    dialog.show({ ...classic, rule: 'B36/S125', endReason: 'userFinished', finalStatus: 'oscillating' });
+    expect(mount.textContent).toContain('Rule: B36/S125');
+    expect(mount.textContent).toContain('You finished the game.');
+    expect(mount.textContent).toContain('period 2');
+
+    i18n.setLanguage(Language.PL);
+    expect(mount.textContent).toContain('Rozegrane pokolenia: 42');
   });
 
   it('keeps Tab inside the dialog', () => {

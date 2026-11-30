@@ -445,6 +445,78 @@ describe('Game', () => {
     });
   });
 
+  describe('restart', () => {
+    /** 3×1 board: weak male, wolf, weak female; the wolf kills both humans in round 1. */
+    function startTrio(): void {
+      board.resize(3, 1);
+      game.initializeFromLayout(
+        { width: 3, height: 1, cells: ['male', 'wolf', 'female'] },
+        quietConfig({ human: { startingHealth: 10, gompertzA: 0 } }),
+      );
+      game.setAnimationDuration(0);
+    }
+
+    it('puts back the round-0 board (same genomes and health), round 0, history and config lock', () => {
+      startTrio();
+      const male = board.getEntity(0, 0) as Human;
+      const genome = { ...male.genome };
+      const health = male.health; // starting health, capped by the genome's maxHealth
+      game.step(); // the wolf kills both humans: the game ends in round 1
+      expect(board.round).toBe(1);
+      expect(game.isOver()).toBe(true);
+
+      game.restart();
+
+      expect(board.round).toBe(0);
+      expect(game.running()).toBe(false);
+      expect(game.isOver()).toBe(false);
+      expect(game.isConfigLocked()).toBe(true);
+      expect(game.getHistory().getRecords()).toHaveLength(1);
+      const kinds = [0, 1, 2].map((x) => board.getEntity(x, 0)?.type);
+      expect(kinds).toEqual([EntityType.MALE, EntityType.WOLF, EntityType.FEMALE]);
+      const restored = board.getEntity(0, 0) as Human;
+      expect(restored).toBeInstanceOf(Human);
+      expect(restored).not.toBe(male); // a fresh copy: the snapshot is never mutated by play
+      expect(restored.genome).toEqual(genome);
+      expect(restored.health).toBe(health);
+      expect(restored.age).toBe(0);
+    });
+
+    it('works again after the game ended, and can be repeated', () => {
+      startTrio();
+      game.finish();
+      expect(game.isOver()).toBe(true);
+      game.restart();
+      expect(game.isOver()).toBe(false);
+      game.step();
+      game.restart();
+      game.restart();
+      expect(board.getAllEntities()).toHaveLength(3);
+      expect((board.getEntity(0, 0) as Human).age).toBe(0);
+    });
+
+    it('halts a running game without finishing the round in flight', () => {
+      newGame();
+      wanderingWolf();
+      game.start();
+      expect(game.isAnimatingNow()).toBe(true);
+      game.restart();
+      expect(game.running()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(board.getAllEntities()).toHaveLength(0); // the wolf was placed after round 0
+    });
+
+    it('is ignored when no game was initialized, and after reset()', () => {
+      game.restart();
+      expect(game.isConfigLocked()).toBe(false);
+      startTrio();
+      game.reset();
+      game.restart();
+      expect(board.getAllEntities()).toHaveLength(0);
+      expect(game.isConfigLocked()).toBe(false);
+    });
+  });
+
   describe('control guard branches', () => {
     it('start() twice schedules only one round loop', () => {
       newLiveGame();

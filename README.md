@@ -239,8 +239,8 @@ See `TESTING_PLAN.md` and `TEST_CONTINUATION_GUIDE.md` for implementation detail
 - **Pause/Resume** - Toggle continuous simulation
 - **Run One Round** / **Run Five Rounds** - Step when paused
 - **Run Free** - Continue continuous simulation
-- **Finish Game** - Stop and show the end-of-game summary ("New experiment" returns to the settings)
-- **Reset** - Stop and go straight back to the settings (no summary)
+- **Finish Game** - End the game: show the summary (also in Classic Life), then go back to the settings
+- **Reset** - Put the board back as it was at round 0 and wait paused, to watch the same start again
 
 **Keyboard Shortcuts:**
 - **Space** - Pause/resume

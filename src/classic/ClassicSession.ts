@@ -3,7 +3,7 @@ import { ClassicRenderer } from './ClassicRenderer';
 import { LifeEngine, type LifeStatus } from './LifeEngine';
 import { isPatternId, PATTERNS } from './patterns';
 import { CONWAY_RULE, describeRule, findPreset, formatRule, parseRule, ruleOrConway, type Translate } from './rules';
-import type { ClassicConfig, ClassicSession } from './types';
+import type { ClassicConfig, ClassicSession, ClassicSummary } from './types';
 import './classic.css';
 
 type Notice = Exclude<LifeStatus, 'active'> | 'patternTooBig' | null;
@@ -36,6 +36,10 @@ export function createClassicSession(
   let notice: Notice = null;
   let avail = { w: 0, h: 0 };
   let painting: { value: boolean; x: number; y: number } | null = null;
+  /** Generation 0 (taken when the first generation is computed, so cells drawn before count). */
+  let startCells: Uint8Array | null = null;
+  /** Statistics since generation 0 (for the summary). */
+  let tally = { born: 0, died: 0, initial: 0, peak: 0, peakGeneration: 0 };
 
   // ------------------------------------------------------------ panel DOM
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string): HTMLElementTagNameMap[K] => {
@@ -122,10 +126,25 @@ export function createClassicSession(
     clearTimer();
   }
 
+  function startTally(): void {
+    const population = engine?.population ?? 0;
+    tally = { born: 0, died: 0, initial: population, peak: population, peakGeneration: 0 };
+  }
+
   /** One generation; returns false when the board died out (game over). */
   function advance(): boolean {
     if (!engine) return false;
+    if (engine.generation === 0) {
+      startCells = engine.snapshot();
+      startTally();
+    }
     engine.step();
+    tally.born += engine.lastBorn;
+    tally.died += engine.lastDied;
+    if (engine.population > tally.peak) {
+      tally.peak = engine.population;
+      tally.peakGeneration = engine.generation;
+    }
     const status = engine.status();
     notice = status === 'active' ? null : status;
     draw();
@@ -225,6 +244,8 @@ export function createClassicSession(
           canRun = false;
         }
       }
+      startCells = null;
+      startTally();
       renderer.fit(config.width, config.height, avail.w, avail.h);
       draw();
       renderLabels();
@@ -234,10 +255,41 @@ export function createClassicSession(
     end(): void {
       halt();
       engine = null;
+      startCells = null;
       over = false;
       notice = null;
       renderLabels();
       updateInteractivity();
+    },
+    restart(): void {
+      if (!engine) return;
+      halt();
+      over = false;
+      if (startCells) {
+        engine.restore(startCells);
+        notice = null;
+        startTally();
+      }
+      draw();
+      renderStats();
+      updateInteractivity();
+    },
+    getSummary(): ClassicSummary | null {
+      if (!engine) return null;
+      return {
+        mode: 'classic',
+        endReason: engine.generation > 0 && engine.population === 0 ? 'extinct' : 'userFinished',
+        rule: ruleText,
+        width: engine.width,
+        height: engine.height,
+        generations: engine.generation,
+        born: tally.born,
+        died: tally.died,
+        initialPopulation: tally.initial,
+        finalPopulation: engine.population,
+        peakPopulation: { value: tally.peak, generation: tally.peakGeneration },
+        finalStatus: engine.status(),
+      };
     },
     running: () => isRunning,
     start(): void {

@@ -1,4 +1,5 @@
 import type { ControllableGame } from '../ui/controls';
+import type { LifeStatus } from './LifeEngine';
 
 /**
  * Classic Life (Conway-style cellular automaton) contracts (frozen, see tasks/todo.md).
@@ -17,6 +18,28 @@ export interface ClassicConfig {
 }
 
 /**
+ * End-of-game summary of a classic game (rendered by SummaryDialog).
+ * Births and deaths count only cells changed by the rule, not cells drawn by hand.
+ */
+export interface ClassicSummary {
+  mode: 'classic';
+  /** 'extinct': every cell died; 'userFinished': ended with Finish Game. */
+  endReason: 'extinct' | 'userFinished';
+  /** B/S notation, e.g. "B3/S23". */
+  rule: string;
+  width: number;
+  height: number;
+  generations: number;
+  born: number;
+  died: number;
+  /** Live cells at generation 0 and now. */
+  initialPopulation: number;
+  finalPopulation: number;
+  peakPopulation: { value: number; generation: number };
+  finalStatus: LifeStatus;
+}
+
+/**
  * One classic game, driven by GameControls through app.ts's control proxy.
  * - begin() sets up generation 0 and starts running unless `startPaused`
  *   (a 'draw' start always begins paused); app.ts then calls
@@ -26,8 +49,15 @@ export interface ClassicConfig {
  */
 export interface ClassicSession extends ControllableGame {
   begin(config: ClassicConfig, opts: { startPaused: boolean }): void;
-  /** Stop and clear the board (Reset). */
+  /** Stop and clear the board (the game is left for the config panel). */
   end(): void;
+  /**
+   * Reset: put back the board as it was at generation 0 (including cells drawn
+   * before the first step) and stay paused. No-op without a board.
+   */
+  restart(): void;
+  /** Summary of the game so far; null without a board. */
+  getSummary(): ClassicSummary | null;
   setSpeed(ms: number): void;
   /** Fit the canvas into the available CSS pixels. */
   fit(availW: number, availH: number): void;

@@ -132,7 +132,7 @@ export const en: RulesKeys = {
     'A pregnant female killed by a wolf is removed in phase 5, before births in phase 6 — so her baby is never born.',
   gameEndTitle: '🏁 How the Game Ends',
   gameEndDesc:
-    'The game ends when all humans have died. Humans win when no wolves and no mushrooms are left (checked from round 10 on). You can also press Finish Game at any time to see the summary.',
+    'The game ends when all humans have died. Humans win when no wolves and no mushrooms are left (checked from round 10 on). You can also press Finish Game at any time: you see the summary and then go back to the settings. Reset puts the board back as it was at round 0 (paused), so you can watch the same start again.',
   challengesTitle: '🏆 Challenges',
   challengesDesc:
     'Pick a challenge in the settings to play for a goal, e.g. 100 babies born or 200 rounds without dogs. A bar shows your progress. You win when you reach the goal, and lose if all humans die first. Some challenges lock settings (🔒). During a challenge, the "no wolves and no mushrooms" win is switched off.',
@@ -193,7 +193,7 @@ export const en: RulesKeys = {
   keyLeft: 'Left Arrow - Pause simulation',
   mouseControlsTitle: '🖱️ Mouse Controls',
   mouseDesc:
-    'Use the buttons in the control panel: Run One Round, Run Five Rounds, Run Free, Pause and Finish Game. Click "?" to see these rules at any time.',
+    'Use the buttons in the control panel: Run One Round, Run Five Rounds, Run Free, Pause, Reset (back to round 0) and Finish Game (summary, then settings). Click "?" to see these rules at any time.',
 };
 
 export const pl: RulesKeys = {
@@ -234,7 +234,7 @@ export const pl: RulesKeys = {
     'Kobieta w ciąży zabita przez wilka znika w fazie 5, przed narodzinami w fazie 6 — więc jej dziecko się nie urodzi.',
   gameEndTitle: '🏁 Jak Kończy Się Gra',
   gameEndDesc:
-    'Gra kończy się, gdy zginą wszyscy ludzie. Ludzie wygrywają, gdy nie zostanie żaden wilk ani muchomor (sprawdzane od rundy 10). Możesz też w każdej chwili nacisnąć Zakończ Grę, by zobaczyć podsumowanie.',
+    'Gra kończy się, gdy zginą wszyscy ludzie. Ludzie wygrywają, gdy nie zostanie żaden wilk ani muchomor (sprawdzane od rundy 10). Możesz też w każdej chwili nacisnąć Zakończ Grę: zobaczysz podsumowanie, a potem wrócisz do ustawień. Resetuj przywraca planszę z rundy 0 (zatrzymaną), aby obejrzeć ten sam start jeszcze raz.',
   challengesTitle: '🏆 Wyzwania',
   challengesDesc:
     'Wybierz wyzwanie w ustawieniach, aby grać o konkretny cel, np. 100 narodzonych dzieci albo 200 rund bez psów. Pasek pokazuje postęp. Wygrywasz, gdy osiągniesz cel, a przegrywasz, jeśli wcześniej zginą wszyscy ludzie. Niektóre wyzwania blokują ustawienia (🔒). Podczas wyzwania wygrana „brak wilków i muchomorów” jest wyłączona.',
@@ -293,5 +293,5 @@ export const pl: RulesKeys = {
   keyLeft: 'Strzałka w Lewo - Pauza symulacji',
   mouseControlsTitle: '🖱️ Sterowanie Myszą',
   mouseDesc:
-    'Użyj przycisków w panelu sterowania: Jedna Runda, Pięć Rund, Uruchom Swobodnie, Pauza i Zakończ Grę. Kliknij "?", aby w każdej chwili zobaczyć te zasady.',
+    'Użyj przycisków w panelu sterowania: Jedna Runda, Pięć Rund, Uruchom Swobodnie, Pauza, Resetuj (powrót do rundy 0) i Zakończ Grę (podsumowanie, potem ustawienia). Kliknij "?", aby w każdej chwili zobaczyć te zasady.',
 };
