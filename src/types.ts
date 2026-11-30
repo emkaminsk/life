@@ -25,6 +25,18 @@ export interface VisualEffect {
   duration: number;
 }
 
+/**
+ * A fight between two adjacent creatures, drawn as a bolt between their cells.
+ * Lives for one round: shown after the combat phase, fading during the next
+ * round's movement, and replaced by the next combat phase (not timed).
+ */
+export interface CombatMark {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
 export interface Genome {
   maxHealth: number; // Physical: Determines starting and max health
   strength: number; // Physical: Damage multiplier in combat

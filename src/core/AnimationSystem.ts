@@ -205,7 +205,8 @@ export class AnimationSystem {
   }
 
   /**
-   * Get raw (un-eased) animation progress for debugging (0.0 to 1.0)
+   * Raw (un-eased) progress of the current batch, 0.0 to 1.0 (1.0 when idle).
+   * The renderer fades the previous round's combat bolts with it.
    */
   getProgress(): number {
     if (this.activeAnimations.size === 0) return 1.0;

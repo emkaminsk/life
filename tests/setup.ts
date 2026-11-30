@@ -88,6 +88,8 @@ export interface MockRendererFns {
   render: ReturnType<typeof vi.fn>;
   renderFull: ReturnType<typeof vi.fn>;
   addVisualEffect: ReturnType<typeof vi.fn>;
+  addCombatMark: ReturnType<typeof vi.fn>;
+  clearCombatMarks: ReturnType<typeof vi.fn>;
   markDirty: ReturnType<typeof vi.fn>;
   markAllDirty: ReturnType<typeof vi.fn>;
   markAnimationPaths: ReturnType<typeof vi.fn>;
@@ -109,6 +111,8 @@ export function createMockRenderer(): Renderer & MockRendererFns {
     render: vi.fn(),
     renderFull: vi.fn(),
     addVisualEffect: vi.fn(),
+    addCombatMark: vi.fn(),
+    clearCombatMarks: vi.fn(),
     markDirty: vi.fn(),
     markAllDirty: vi.fn(),
     markAnimationPaths: vi.fn(),

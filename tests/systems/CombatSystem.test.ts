@@ -3,7 +3,6 @@ import { CombatSystem } from '../../src/systems/CombatSystem';
 import { Board } from '../../src/core/Board';
 import { Human, Wolf, Dog, Fruit } from '../../src/entities';
 import { Sex } from '../../src/types';
-import { VISUAL_EFFECT_DURATION_MS } from '../../src/config';
 import { createConfig, createMockRenderer } from '../setup';
 
 /**
@@ -227,26 +226,48 @@ describe('CombatSystem', () => {
   });
 
   describe('visual feedback', () => {
-    it('adds a red combat flash of VISUAL_EFFECT_DURATION_MS on both squares', () => {
+    it('draws one bolt per fighting pair, between the two fighters, instead of a timed flash', () => {
+      place(new Wolf(5, 5));
+      place(new Dog(6, 5));
+      place(human(1, 1, Sex.MALE));
+      place(human(2, 2, Sex.MALE));
+
+      system.execute(board, createConfig());
+
+      const marks = renderer.addCombatMark.mock.calls.map((c) => c[0]);
+      expect(marks).toEqual([
+        { x1: 1, y1: 1, x2: 2, y2: 2 },
+        { x1: 5, y1: 5, x2: 6, y2: 5 },
+      ]);
+      expect(renderer.addVisualEffect).not.toHaveBeenCalled();
+    });
+
+    it('a wolf attacking a female gets a bolt too (one-sided damage)', () => {
+      place(new Wolf(5, 5));
+      place(human(5, 6, Sex.FEMALE));
+
+      system.execute(board, createConfig());
+
+      expect(renderer.addCombatMark).toHaveBeenCalledTimes(1);
+      expect(renderer.addCombatMark).toHaveBeenCalledWith({ x1: 5, y1: 5, x2: 5, y2: 6 });
+    });
+
+    it("clears the previous round's bolts before drawing this round's", () => {
       place(new Wolf(5, 5));
       place(new Dog(6, 5));
 
       system.execute(board, createConfig());
 
-      const effects = renderer.addVisualEffect.mock.calls.map((c) => c[0]);
-      expect(effects).toHaveLength(2);
-      for (const e of effects) {
-        expect(e.type).toBe('combat');
-        expect(e.duration).toBe(VISUAL_EFFECT_DURATION_MS);
-      }
-      expect(effects.map((e) => `${e.x},${e.y}`).sort()).toEqual(['5,5', '6,5']);
-      expect(renderer.markDirty).toHaveBeenCalledWith(5, 5);
-      expect(renderer.markDirty).toHaveBeenCalledWith(6, 5);
+      expect(renderer.clearCombatMarks).toHaveBeenCalledTimes(1);
+      expect(renderer.clearCombatMarks.mock.invocationCallOrder[0]).toBeLessThan(
+        renderer.addCombatMark.mock.invocationCallOrder[0],
+      );
     });
 
     it('handles an empty board without effects', () => {
       system.execute(board, createConfig());
-      expect(renderer.addVisualEffect).not.toHaveBeenCalled();
+      expect(renderer.addCombatMark).not.toHaveBeenCalled();
+      expect(renderer.clearCombatMarks).toHaveBeenCalledTimes(1); // old bolts still go
     });
   });
 

@@ -5,7 +5,6 @@ import { Wolf } from '../entities/Wolf';
 import { Dog } from '../entities/Dog';
 import type { Renderer } from '../core/Renderer';
 import type { GameConfig } from '../ui/ConfigPanel';
-import { VISUAL_EFFECT_DURATION_MS } from '../config';
 import { Random } from '../utils/Random';
 import { debugLog } from '../utils/debug';
 
@@ -28,6 +27,9 @@ const FORWARD_OFFSETS: ReadonlyArray<readonly [number, number]> = [
  * A creature knocked to 0 health by an earlier pair this round takes no part in
  * later pairs.
  *
+ * Every fighting pair is shown as one bolt between the two cells (Renderer combat
+ * marks). The bolts live for one round: each combat phase replaces the last one's.
+ *
  * Lethal damage records the victim's deathCause (wolfAttack, humanDefense, dogAttack,
  * maleFight). Combat returns nothing: DeathSystem (phase 5) turns those causes into
  * DeathRecords when it removes the dead, so each death is counted exactly once.
@@ -42,11 +44,13 @@ export class CombatSystem {
   execute(board: Board, config: GameConfig): void {
     const pairs = CombatSystem.findCombatPairs(board);
     debugLog(`[Combat] Found ${pairs.length} combat pairs`);
+    this.renderer.clearCombatMarks(); // last round's fights
 
     for (const [entity1, entity2] of pairs) {
       // Dead creatures don't keep fighting within the same round
       if (entity1.isDead() || entity2.isDead()) continue;
       this.resolveCombat(entity1, entity2, config);
+      this.renderer.addCombatMark({ x1: entity1.x, y1: entity1.y, x2: entity2.x, y2: entity2.y });
     }
   }
 
@@ -109,8 +113,6 @@ export class CombatSystem {
       // Wolf counter-attacks with configured damage (PRD US-019)
       dog.takeDamage(config.wolf.damageToDog, 'wolfAttack');
       debugLog(`[Combat] Dog at (${dog.x},${dog.y}) vs Wolf at (${wolf.x},${wolf.y})`);
-      this.addCombatEffect(wolf.x, wolf.y);
-      this.addCombatEffect(dog.x, dog.y);
       return;
     }
 
@@ -120,13 +122,11 @@ export class CombatSystem {
     // Wolf attacks human with differentiated damage
     const wolfDamage = human.isMale() ? config.wolf.damageToMale : config.wolf.damageToFemale;
     human.takeDamage(wolfDamage, 'wolfAttack');
-    this.addCombatEffect(human.x, human.y);
     debugLog(`[Combat] Wolf at (${wolf.x},${wolf.y}) attacks ${human.sex} at (${human.x},${human.y}): ${wolfDamage}`);
 
     // Male human counter-attacks using strength gene
     if (human.isMale()) {
       wolf.takeDamage(config.human.maleVsWolfDamage * human.genome.strength, 'humanDefense');
-      this.addCombatEffect(wolf.x, wolf.y);
     }
   }
 
@@ -179,18 +179,5 @@ export class CombatSystem {
     }
 
     debugLog(`[Combat] Male vs Male at (${male1.x},${male1.y}) and (${male2.x},${male2.y})`);
-    this.addCombatEffect(male1.x, male1.y);
-    this.addCombatEffect(male2.x, male2.y);
-  }
-
-  private addCombatEffect(x: number, y: number): void {
-    this.renderer.addVisualEffect({
-      type: 'combat',
-      x,
-      y,
-      startTime: Date.now(),
-      duration: VISUAL_EFFECT_DURATION_MS,
-    });
-    this.renderer.markDirty(x, y);
   }
 }

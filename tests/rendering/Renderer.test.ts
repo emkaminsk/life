@@ -724,3 +724,114 @@ describe('Renderer device-pixel alignment (fractional devicePixelRatio)', () => 
     }
   });
 });
+
+describe('Renderer combat marks (bolt between fighters)', () => {
+  /** globalAlpha at each stroke() call. */
+  let strokeAlphas: number[];
+  beforeEach(() => {
+    strokeAlphas = [];
+    ctx.stroke.mockImplementation(() => {
+      strokeAlphas.push(ctx.globalAlpha);
+    });
+  });
+
+  function resetAll(): void {
+    resetCalls();
+    strokeAlphas.length = 0;
+  }
+
+  it('draws a bolt that spans both fighters and is drawn over them', () => {
+    const board = new Board(4, 4);
+    board.setEntity(1, 1, new Wolf(1, 1));
+    board.setEntity(2, 1, new Dog(2, 1));
+    const r = newRenderer(board);
+    r.render(board);
+    r.addCombatMark({ x1: 1, y1: 1, x2: 2, y2: 1 });
+    resetAll();
+    r.render(board);
+    expect(cellsDrawn().sort()).toEqual(['1,1', '2,1']);
+    expect(strokeAlphas.length).toBeGreaterThan(0);
+    expect(strokeAlphas.every((a) => a === 1)).toBe(true);
+    // every bolt point stays between the two cell centres (no stray pixels outside)
+    const points = [...ctx.moveTo.mock.calls, ...ctx.lineTo.mock.calls] as [number, number][];
+    for (const [px, py] of points) {
+      expect(px).toBeGreaterThan(1.5 * CELL);
+      expect(px).toBeLessThan(2.5 * CELL);
+      expect(py).toBeGreaterThanOrEqual(1 * CELL);
+      expect(py).toBeLessThanOrEqual(2 * CELL);
+    }
+    expect(ctx.globalAlpha).toBe(1);
+  });
+
+  it('a diagonal bolt redraws the 2×2 block it crosses', () => {
+    const board = new Board(4, 4);
+    const r = newRenderer(board);
+    r.render(board);
+    r.addCombatMark({ x1: 2, y1: 1, x2: 1, y2: 2 });
+    resetAll();
+    r.render(board);
+    expect(cellsDrawn().sort()).toEqual(['1,1', '1,2', '2,1', '2,2']);
+  });
+
+  it('does not expire with time: stays while paused until the next combat phase clears it', () => {
+    const board = new Board(3, 3);
+    const r = newRenderer(board);
+    r.render(board);
+    r.addCombatMark({ x1: 0, y1: 0, x2: 1, y2: 0 });
+    vi.setSystemTime(Date.now() + 60_000);
+    perfNow += 60_000;
+    resetAll();
+    r.render(board);
+    expect(strokeAlphas.length).toBeGreaterThan(0);
+    expect(r.getCombatMarkCount()).toBe(1);
+    expect(r.isEffectLoopRunning()).toBe(false); // static: no rAF loop needed
+
+    r.clearCombatMarks();
+    resetAll();
+    r.render(board);
+    expect(strokeAlphas).toHaveLength(0);
+    expect(cellsDrawn().sort()).toEqual(['0,0', '1,0']); // redrawn clean
+    resetAll();
+    r.render(board);
+    expect(cellsDrawn()).toHaveLength(0);
+  });
+
+  it("fades as the next round's movement animation progresses", () => {
+    const board = new Board(5, 5);
+    const wolf = new Wolf(4, 4);
+    board.setEntity(4, 4, wolf);
+    const anim = new AnimationSystem();
+    const r = newRenderer(board);
+    r.render(board);
+    r.addCombatMark({ x1: 0, y1: 0, x2: 1, y2: 0 });
+    anim.startAnimations([{ entity: wolf, fromX: 3, fromY: 4, toX: 4, toY: 4 }], 200);
+
+    resetAll();
+    anim.update();
+    r.renderAnimationFrame(board, anim);
+    const early = strokeAlphas[0];
+    expect(cellsDrawn()).toEqual(expect.arrayContaining(['0,0', '1,0'])); // redrawn under the bolt
+
+    perfNow += 150;
+    resetAll();
+    anim.update();
+    r.renderAnimationFrame(board, anim);
+    const late = strokeAlphas[0];
+    expect(early).toBe(1);
+    expect(late).toBeLessThan(early);
+    expect(late).toBeGreaterThan(0);
+  });
+
+  it('ignores marks outside the board; clearVisualEffects and resize drop marks', () => {
+    const board = new Board(2, 2);
+    const r = newRenderer(board);
+    r.addCombatMark({ x1: 1, y1: 1, x2: 2, y2: 1 });
+    expect(r.getCombatMarkCount()).toBe(0);
+    r.addCombatMark({ x1: 0, y1: 0, x2: 1, y2: 1 });
+    r.clearVisualEffects();
+    expect(r.getCombatMarkCount()).toBe(0);
+    r.addCombatMark({ x1: 0, y1: 0, x2: 1, y2: 1 });
+    r.resize(3, 3);
+    expect(r.getCombatMarkCount()).toBe(0);
+  });
+});
