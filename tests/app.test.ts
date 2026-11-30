@@ -23,6 +23,8 @@ const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getEl
 const click = (id: string) => byId<HTMLButtonElement>(id).click();
 const configVisible = () => byId('configPanel').style.display !== 'none';
 const summaryOpen = () => byId('summaryModal').classList.contains('active');
+const summaryButton = (cls: 'btn-primary' | 'btn-secondary') =>
+  byId('summaryModal').querySelector<HTMLButtonElement>(`.summary-actions .${cls}`) as HTMLButtonElement;
 const key = (code: string, target: EventTarget = document.body) =>
   target.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true }));
 
@@ -97,39 +99,76 @@ describe('createApp', () => {
     expect(byId('initProgress').classList.contains('active')).toBe(false);
   });
 
-  it('Finish shows the summary; New experiment returns to the config panel', async () => {
+  it('Finish shows the summary without "Back to board"; closing it returns to the config panel', async () => {
     await app.startGame(getDefaultConfig());
     click('finishBtn');
     expect(app.game.getEndReason()).toBe('userFinished');
     expect(app.controls.getState()).toBe('over');
     expect(summaryOpen()).toBe(true);
     expect(byId('summaryModal').textContent).toContain('You finished the game.');
+    expect(summaryButton('btn-secondary').hidden).toBe(true);
 
-    byId('summaryModal').querySelector<HTMLButtonElement>('.summary-actions .btn-primary')?.click();
+    byId('summaryModal').querySelector<HTMLButtonElement>('.close-btn')?.click(); // × works like New experiment
     expect(summaryOpen()).toBe(false);
     expect(configVisible()).toBe(true);
     expect(app.controls.getState()).toBe('idle');
     expect(app.game.isConfigLocked()).toBe(false);
+    expect(app.board.getAllEntities()).toHaveLength(0);
   });
 
-  it('Back to board keeps the finished board; Finish reopens the summary', async () => {
-    await app.startGame(getDefaultConfig());
-    click('finishBtn');
-    byId('summaryModal').querySelector<HTMLButtonElement>('.summary-actions .btn-secondary')?.click();
+  it('after an automatic game over, Back to board keeps the board; Finish then leads to the config panel', async () => {
+    await app.startGame(smallConfig(), { setupMode: 'manual' });
+    app.setupView.onConfirm?.(doomedLayout());
+    expect(summaryOpen()).toBe(true);
+    expect(summaryButton('btn-secondary').hidden).toBe(false);
+    summaryButton('btn-secondary').click();
     expect(summaryOpen()).toBe(false);
     expect(configVisible()).toBe(false);
     expect(app.controls.getState()).toBe('over');
+
     click('finishBtn');
     expect(summaryOpen()).toBe(true);
-  });
-
-  it('Reset goes straight back to the config panel without a summary', async () => {
-    await app.startGame(getDefaultConfig());
-    click('resetBtn');
-    expect(summaryOpen()).toBe(false);
+    expect(byId('summaryModal').textContent).toContain('all humans have died out'); // the real end reason
+    summaryButton('btn-primary').click();
     expect(configVisible()).toBe(true);
     expect(app.controls.getState()).toBe('idle');
-    expect(app.board.getAllEntities()).toHaveLength(0);
+  });
+
+  it('Reset restores the round-0 board and shows it paused, without a summary', async () => {
+    await app.startGame(smallConfig(4, 4), { setupMode: 'manual', startPaused: true });
+    const layout = setCell(setCell(createEmptyLayout(4, 4), 0, 0, 'male'), 3, 3, 'female');
+    app.setupView.onConfirm?.(layout);
+    const male = app.board.getEntity(0, 0);
+    app.game.setAnimationDuration(0);
+    click('stepBtn');
+    click('stepBtn');
+    expect(app.board.round).toBe(2);
+
+    click('resetBtn');
+    expect(summaryOpen()).toBe(false);
+    expect(configVisible()).toBe(false);
+    expect(app.controls.getState()).toBe('paused');
+    expect(app.game.isConfigLocked()).toBe(true);
+    expect(app.board.round).toBe(0);
+    expect(byId('round').textContent).toContain('0');
+    expect(app.board.getEntity(0, 0)?.type).toBe(male?.type);
+    expect(app.board.getEntity(3, 3)).not.toBeNull();
+    expect(app.board.getAllEntities()).toHaveLength(2);
+    expect(document.activeElement).toBe(byId('stepBtn'));
+
+    click('stepBtn'); // the restored game plays on
+    expect(app.board.round).toBe(1);
+  });
+
+  it('Reset after an automatic game over replays the same start', async () => {
+    await app.startGame(smallConfig(), { setupMode: 'manual' });
+    app.setupView.onConfirm?.(doomedLayout());
+    summaryButton('btn-secondary').click();
+    expect(app.game.isOver()).toBe(true);
+    click('resetBtn');
+    expect(app.game.isOver()).toBe(false);
+    expect(app.controls.getState()).toBe('paused');
+    expect(app.board.getAllEntities()).toHaveLength(9);
   });
 
   it('manual start opens the setup view; Back returns to the config panel', async () => {
@@ -295,14 +334,18 @@ describe('createApp: start paused, classic mode, challenges', () => {
 
     app.classic.onGameOver?.();
     expect(app.controls.getState()).toBe('over');
+    expect(summaryOpen()).toBe(true); // classic summary, with Back to board
+    expect(byId('summaryModal').textContent).toContain('Generations played: 1');
+    summaryButton('btn-secondary').click();
 
     click('resetBtn');
-    expect(configVisible()).toBe(true);
-    expect(app.controls.getState()).toBe('idle');
+    expect(configVisible()).toBe(false);
+    expect(app.controls.getState()).toBe('paused');
     expect(app.classic.getGeneration()).toBe(0);
+    expect(byId('round').textContent).toBe('Generation: 0');
   });
 
-  it('classic mode from the config panel auto-starts; Finish halts without a summary', async () => {
+  it('classic mode from the config panel auto-starts; Finish shows its summary, then the config panel', async () => {
     const radio = document.querySelector<HTMLInputElement>('input[name="gameMode"][value="classic"]')!;
     radio.checked = true;
     radio.dispatchEvent(new Event('change'));
@@ -312,13 +355,16 @@ describe('createApp: start paused, classic mode, challenges', () => {
     click('finishBtn');
     expect(app.classic.running()).toBe(false);
     expect(app.controls.getState()).toBe('over');
-    expect(summaryOpen()).toBe(false);
-    click('resetBtn');
+    expect(summaryOpen()).toBe(true);
+    expect(byId('summaryModal').textContent).toContain('Cells born:');
+    expect(summaryButton('btn-secondary').hidden).toBe(true);
+    summaryButton('btn-primary').click();
     expect(configVisible()).toBe(true);
+    expect(app.controls.getState()).toBe('idle');
     expect(document.body.dataset.mode).toBe('classic'); // the panel's radios decide
   });
 
-  it('a challenge is set before init; the HUD shows its progress until Reset', async () => {
+  it('a challenge is set before init; Reset restarts it from round 0; the HUD hides after Finish', async () => {
     const def: ChallengeDef<number> = {
       id: 'babyBoom',
       emoji: '👶',
@@ -336,6 +382,10 @@ describe('createApp: start paused, classic mode, challenges', () => {
       click('stepBtn');
       expect(app.game.getChallengeProgress()?.round).toBe(1);
       click('resetBtn');
+      expect(app.game.getChallengeProgress()).toMatchObject({ id: 'babyBoom', round: 0 });
+      expect(byId('challengePanel').hidden).toBe(false);
+      click('finishBtn');
+      summaryButton('btn-primary').click();
       expect(byId('challengePanel').hidden).toBe(true);
 
       await app.startGame(getDefaultConfig()); // free play

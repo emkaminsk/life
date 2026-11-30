@@ -10,8 +10,11 @@
  *   Back → config panel (the layout is kept for next time).
  * - Start (classic mode): ClassicSession.begin() → controls; no ecosystem config, summary or challenge.
  *   One GameControls drives both engines through a proxy to the active one.
- * - Game over (automatic or Finish): controls 'over' + summary dialog; "New experiment" → config.
- * - Reset: straight back to the config panel, no summary.
+ * - Automatic game over: controls 'over' + summary dialog; "New experiment" → config, "Back to board" keeps
+ *   the final board (Reset / Finish still work).
+ * - Finish: halt + summary in final mode (no "Back to board"); closing it → config panel.
+ * - Reset: the round-0 board again (Game.restart() / ClassicSession.restart()), paused; no summary.
+ * Both modes have a summary (classic: ClassicSession.getSummary()).
  *
  * createApp() returns handles for tests and a destroy() that removes every listener.
  */
@@ -299,16 +302,27 @@ export function createApp(doc: Document = document): App {
     renderHeader();
   };
   classic.onStepComplete = () => controls.handleStepComplete();
-  classic.onGameOver = () => controls.setOver();
+  /** True while Finish is ending the game: its summary is final (closing it → config panel). */
+  let finishing = false;
 
-  function showSummary(reason: EndReason): void {
-    summaryDialog.show(summarize(game.getHistory().getRecords(), reason, game.getChallengeProgress()));
+  function showSummary(reason: EndReason, final: boolean): void {
+    summaryDialog.show(summarize(game.getHistory().getRecords(), reason, game.getChallengeProgress()), { final });
   }
+
+  function showClassicSummary(final: boolean): void {
+    const summary = classic.getSummary();
+    if (summary) summaryDialog.show(summary, { final });
+  }
+
+  classic.onGameOver = () => {
+    controls.setOver();
+    showClassicSummary(false);
+  };
 
   game.onGameOver = (reason) => {
     debugLog(`[App] Game over: ${reason}`);
     controls.setOver();
-    showSummary(reason);
+    showSummary(reason, finishing);
   };
 
   controls.onStateChange = (state) => {
@@ -482,7 +496,7 @@ export function createApp(doc: Document = document): App {
     configPanel.show(); // the config is not locked yet: that happens when the board is populated
   };
 
-  /** Back to the config panel (Reset, or "New experiment" in the summary). */
+  /** Back to the config panel (closing the summary after Finish, or "New experiment"). */
   function endGame(): void {
     controls.setIdle();
     classic.end();
@@ -497,18 +511,44 @@ export function createApp(doc: Document = document): App {
     configPanel.show();
   }
 
-  /** Finish: halt and show the summary (again, when the game had already ended). */
+  /** Finish: halt and show the final summary; closing it returns to the config panel (endGame). */
   function finishGame(): void {
     if (controls.getState() === 'idle') return;
     if (mode === 'classic') {
-      // No summary in classic mode: halt and keep the board visible until Reset.
-      activeGame.stop?.();
+      classic.stop?.();
       controls.setOver();
+      showClassicSummary(true);
       return;
     }
-    const reason = game.getEndReason();
-    if (reason) showSummary(reason);
-    else game.finish(); // fires onGameOver → controls 'over' + summary
+    const wasOver = game.isOver();
+    finishing = true;
+    try {
+      const reason = game.finish(); // fires onGameOver (controls 'over' + summary) unless already over
+      if (wasOver) showSummary(reason, true);
+    } finally {
+      finishing = false;
+    }
+  }
+
+  /** Reset: the same start again (round / generation 0), paused; the config stays locked. */
+  function restartGame(): void {
+    if (controls.getState() === 'idle') return;
+    controls.setIdle(); // halts without finishing a round in flight
+    if (mode === 'classic') {
+      classic.restart();
+      roundsPerSec.reset();
+      controls.begin(true);
+      renderHeader();
+      return;
+    }
+    game.restart();
+    alerts.reset();
+    roundsPerSec.reset();
+    graph.reset();
+    genomeHistory.reset();
+    traitPanel.reset();
+    clearTooltip();
+    beginGame(true);
   }
 
   summaryDialog.onNewGame = endGame;
@@ -521,7 +561,7 @@ export function createApp(doc: Document = document): App {
   buttons.step.addEventListener('click', () => controls.step(), { signal });
   buttons.runFive.addEventListener('click', () => controls.stepFive(), { signal });
   buttons.run.addEventListener('click', () => controls.runFree(), { signal });
-  buttons.reset.addEventListener('click', endGame, { signal });
+  buttons.reset.addEventListener('click', restartGame, { signal });
   buttons.finish.addEventListener('click', finishGame, { signal });
 
   speedSelect.addEventListener(

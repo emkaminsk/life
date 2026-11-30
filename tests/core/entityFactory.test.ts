@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { createEntity } from '../../src/core/entityFactory';
+import { cloneEntity, createEntity } from '../../src/core/entityFactory';
 import type { PlaceableKind } from '../../src/core/simulationEvents';
 import { Game } from '../../src/core/Game';
 import { Board } from '../../src/core/Board';
@@ -9,6 +9,21 @@ import { Random } from '../../src/utils/Random';
 import { createConfig, createMockRenderer } from '../setup';
 
 afterEach(() => Random.useMathRandom());
+
+describe('cloneEntity', () => {
+  it('copies class, fields and genome without sharing nested objects', () => {
+    const human = createEntity('female', 2, 3, createConfig()) as Human;
+    human.health = 17;
+    const copy = cloneEntity(human) as Human;
+    expect(copy).toBeInstanceOf(Human);
+    expect(copy).not.toBe(human);
+    expect(copy).toEqual(human);
+    copy.genome.greed = 0.123;
+    expect(human.genome.greed).not.toBe(0.123);
+    const fruit = cloneEntity(new Fruit(1, 1, 5, 3)) as Fruit;
+    expect(fruit).toBeInstanceOf(Fruit);
+  });
+});
 
 describe('createEntity', () => {
   const config = createConfig({

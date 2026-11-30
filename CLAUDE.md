@@ -94,7 +94,7 @@ src/
 │   ├── ConfigPanel.ts    # Pre-game config; mode switch (ecosystem|classic), two start buttons, plugin API (validate/startOptions/lockedFields/save/load)
 │   ├── challenge/        # ChallengePicker (ConfigPanel plugin) + ChallengeHud (progress bar)
 │   ├── setup/            # Manual board editor (SetupView, Pointer Events, setupLayout, pure setupKeyboard reducer)
-│   ├── SummaryDialog.ts  # End-of-game summary modal
+│   ├── SummaryDialog.ts  # End-of-game summary modal (ecosystem GameSummary or ClassicSummary; final mode for Finish)
 │   ├── controls.ts       # Button state machine: idle / running / paused / stepping / over
 │   ├── statistics.ts     # Counts, PopulationAlerts, overcrowding indicator
 │   ├── TraitPanel.ts     # Genetic-traits chart (TraitChart) + toggles
@@ -121,7 +121,7 @@ src/
 - Systems report events for the round history: Movement → movements + `deaths`, Eating → `{fruits, mushrooms}`, Reproduction → new pregnancies, Death → `DeathRecord[]`, Birth → `{births, deaths}`. Damage records a cause via `takeDamage(amount, cause)` / `kill(cause)`
 
 **App wiring (`src/app.ts`):**
-- Game callbacks: `onRoundComplete` (stats, alerts, genome snapshot, challenge HUD), `onStepComplete` (controls), `onGameOver(reason)` (controls `setOver()` + summary). Finish = `game.finish()`, Reset = `controls.setIdle()` + `game.reset()`
+- Game callbacks: `onRoundComplete` (stats, alerts, genome snapshot, challenge HUD), `onStepComplete` (controls), `onGameOver(reason)` (controls `setOver()` + summary with "Back to board"). Finish = `game.finish()` / `classic.stop()` + final summary (closing it → `endGame()`: `game.reset()` + config panel). Reset = `game.restart()` / `classic.restart()`: the round-0 board, paused
 - One `GameControls` drives both engines through a proxy (`mode === 'classic' ? classic : game`); `controls.begin(paused)` implements Start paused
 - Config extensions (challenge picker, classic form) are `ConfigPanelPlugin`s registered in `createApp`; `index.html` holds only their mount points. Mode-specific markup uses `.ecosystem-only` / `.classic-only` with `body[data-mode]`
 - Board sizing: `boardCellSize(availW, availH, …)` fits width *and* height; on phones the control panel is a fixed bottom bar

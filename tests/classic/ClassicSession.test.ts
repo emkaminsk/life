@@ -123,6 +123,65 @@ describe('ClassicSession', () => {
     expect(session.getGeneration()).toBe(1);
   });
 
+  it('restart() puts back generation 0 paused, also after the game ended', () => {
+    session.begin(pattern('glider', 10), { startPaused: false });
+    vi.advanceTimersByTime(300);
+    expect(session.getGeneration()).toBe(3);
+    session.stop?.();
+    expect(session.isOver()).toBe(true);
+    session.restart();
+    expect(session.getGeneration()).toBe(0);
+    expect(session.running()).toBe(false);
+    expect(session.isOver()).toBe(false);
+    expect(value('generation')).toBe('0');
+    expect(value('population')).toBe('5');
+    expect(hint()?.hidden).toBe(false); // editable again
+    session.step();
+    expect(session.getGeneration()).toBe(1);
+  });
+
+  it('cells drawn at generation 0 belong to the start that restart() puts back', () => {
+    session.begin(draw, { startPaused: true });
+    session.restart(); // nothing played yet: the board is kept
+    for (const x of [3, 4, 5]) canvas.dispatchEvent(pointer('pointerdown', x * 10 + 5, 55));
+    session.stepRounds(2);
+    vi.advanceTimersByTime(200);
+    expect(session.getGeneration()).toBe(2);
+    canvas.dispatchEvent(pointer('pointerdown', 5, 5)); // an edit later on is not part of the start
+    session.restart();
+    expect(value('population')).toBe('3');
+    expect(session.getGeneration()).toBe(0);
+  });
+
+  it('getSummary() reports generations, births, deaths, start/end/peak population and how it ended', () => {
+    expect(session.getSummary()).toBeNull();
+    session.begin(draw, { startPaused: true });
+    for (const x of [3, 4, 5]) canvas.dispatchEvent(pointer('pointerdown', x * 10 + 5, 55)); // a blinker
+    session.stepRounds(3);
+    vi.advanceTimersByTime(300);
+    expect(session.getSummary()).toEqual({
+      mode: 'classic',
+      endReason: 'userFinished',
+      rule: 'B3/S23',
+      width: 10,
+      height: 10,
+      generations: 3,
+      born: 6,
+      died: 6,
+      initialPopulation: 3,
+      finalPopulation: 3,
+      peakPopulation: { value: 3, generation: 0 },
+      finalStatus: 'oscillating',
+    });
+    session.restart();
+    expect(session.getSummary()).toMatchObject({ generations: 0, born: 0, died: 0, finalStatus: 'active' });
+
+    session.begin(draw, { startPaused: true });
+    canvas.dispatchEvent(pointer('pointerdown', 5, 5));
+    session.step();
+    expect(session.getSummary()).toMatchObject({ endReason: 'extinct', died: 1, finalPopulation: 0 });
+  });
+
   it('a running game that dies out also stops its timer', () => {
     session.begin(pattern('diehard', 60), { startPaused: false });
     vi.advanceTimersByTime(100 * 135);
@@ -246,6 +305,8 @@ describe('ClassicSession', () => {
     expect(session.running()).toBe(false);
     expect(session.isOver()).toBe(false);
     session.start(); // nothing to run
+    session.restart(); // nothing to restart
+    expect(session.getSummary()).toBeNull();
     session.stop?.();
     expect(session.isOver()).toBe(false);
     session.fit(10, 10);

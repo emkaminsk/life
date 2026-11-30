@@ -40,3 +40,12 @@ export function createEntity(kind: PlaceableKind, x: number, y: number, config: 
       return new Mushroom(x, y, mushroom.energyRemoved);
   }
 }
+
+/**
+ * Independent copy of an entity: same class, same field values, nested objects
+ * (genomes) deep-copied. Used to keep and restore the round-0 board (Reset).
+ */
+export function cloneEntity<T extends Entity>(entity: T): T {
+  const copy = Object.create(Object.getPrototypeOf(entity)) as T;
+  return Object.assign(copy, structuredClone({ ...entity }));
+}

@@ -11,7 +11,8 @@ import { DeathSystem } from '../systems/DeathSystem';
 import { BirthSystem } from '../systems/BirthSystem';
 import { SpawnSystem } from '../systems/SpawnSystem';
 import { AnimationSystem, type MovementRecord } from './AnimationSystem';
-import { createEntity } from './entityFactory';
+import type { Entity } from '../entities/Entity';
+import { cloneEntity, createEntity } from './entityFactory';
 import type { BoardLayout, DeathRecord, EndReason, PlaceableKind, RoundEvents, RoundRecord } from './simulationEvents';
 import { GameHistory, emptyRoundEvents } from './GameHistory';
 import { checkEnd } from './endConditions';
@@ -117,6 +118,8 @@ export class Game {
   // biome-ignore lint/suspicious/noExplicitAny: each challenge has its own state type
   private challenge: ChallengeDef<any> | null = null;
   private challengeTracker: ChallengeTracker | null = null; // Folded once per round; null in free play
+  private initialEntities: Entity[] = []; // Copies of the round-0 entities (restart() puts them back)
+  private initialized = false; // A board was populated and not reset() since
 
   /** Fired after every completed round (continuous or stepped), also the final one. */
   public onRoundComplete?: () => void;
@@ -275,6 +278,7 @@ export class Game {
     this.initializing = false;
     if (config) this.applyConfig(config);
     this.configLocked = true;
+    this.initialized = false; // until completeInitialization()
     this.board.reset();
     this.history.clear();
     this.challengeTracker = null;
@@ -282,6 +286,20 @@ export class Game {
     this.renderer.clearVisualEffects();
     debugLog('[Game] Initializing board with entities...');
     return ++this.initToken;
+  }
+
+  /**
+   * Reset button: put back the board exactly as it was at round 0 (same entities,
+   * genomes and health) and halt, without finishing a round in flight. The
+   * configuration stays locked and the challenge (if any) starts again.
+   * Ignored when no game has been initialized since the last reset().
+   */
+  restart(): void {
+    if (!this.initialized) return;
+    debugLog('[Game] Restarting from round 0...');
+    this.beginInitialization();
+    for (const entity of this.initialEntities) this.board.setEntity(entity.x, entity.y, cloneEntity(entity));
+    this.completeInitialization();
   }
 
   /** Randomly populate rows [fromRow, toRow) in row-major order (one draw per cell). */
@@ -312,8 +330,10 @@ export class Game {
     }
   }
 
-  /** Last step of every initialization: record round 0 and render everything. */
+  /** Last step of every initialization: remember and record round 0, render everything. */
   private completeInitialization(): void {
+    this.initialEntities = this.board.getAllEntities().map((e) => cloneEntity(e));
+    this.initialized = true;
     const initial = this.snapshot(emptyRoundEvents());
     this.history.start(initial);
     this.startChallenge();
@@ -670,6 +690,8 @@ export class Game {
     this.challengeTracker = null;
     this.endReason = null;
     this.configLocked = false;
+    this.initialEntities = [];
+    this.initialized = false;
     this.renderer.clearVisualEffects();
     this.renderer.markAllDirty(this.board);
     this.renderer.render(this.board);

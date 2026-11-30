@@ -1,3 +1,5 @@
+import { findPreset } from '../classic/rules';
+import type { ClassicSummary } from '../classic/types';
 import { DEATH_CAUSES, type GameSummary, SPECIES, type ThresholdRounds } from '../core/gameSummary';
 import { i18n as defaultI18n } from '../i18n/i18n';
 import { createDialog, type DialogController } from './dialog';
@@ -24,6 +26,19 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** Ecosystem summary (summarize()) or classic Life summary (ClassicSession.getSummary()). */
+export type AnySummary = GameSummary | ClassicSummary;
+
+export interface ShowOptions {
+  /**
+   * The game is over for good (Finish Game): "Back to board" is hidden and
+   * every way of closing the dialog leads to onNewGame.
+   */
+  final?: boolean;
+}
+
+const isClassic = (s: AnySummary): s is ClassicSummary => 'mode' in s && s.mode === 'classic';
+
 /**
  * End-of-game summary (F5) rendered into the #summaryModal mount. All text is
  * set with textContent and re-rendered from the stored GameSummary whenever
@@ -32,14 +47,16 @@ function el<K extends keyof HTMLElementTagNameMap>(
  * Focus: on open the title gets focus (the content is long, so screen readers
  * start reading at the top); Tab is trapped inside; Escape, the × button,
  * "Back to board" and a backdrop click close it (onClose); "New experiment"
- * closes it and calls onNewGame instead.
+ * closes it and calls onNewGame instead. Shown with `{ final: true }` (Finish
+ * Game) every close calls onNewGame and "Back to board" is hidden.
  */
 export class SummaryDialog {
   onNewGame?: () => void;
   onClose?: () => void;
 
-  private summary: GameSummary | null = null;
+  private summary: AnySummary | null = null;
   private newGameRequested = false;
+  private final = false;
   private readonly dialog: DialogController;
 
   private readonly title = el('h2', 'summary-title');
@@ -81,7 +98,7 @@ export class SummaryDialog {
       initialFocus: this.title,
       closeOnEscape: true,
       onClose: () => {
-        const newGame = this.newGameRequested;
+        const newGame = this.newGameRequested || this.final;
         this.newGameRequested = false;
         if (newGame) this.onNewGame?.();
         else this.onClose?.();
@@ -97,8 +114,10 @@ export class SummaryDialog {
     this.render();
   }
 
-  show(summary: GameSummary): void {
+  show(summary: AnySummary, options: ShowOptions = {}): void {
     this.summary = summary;
+    this.final = !!options.final;
+    this.backBtn.hidden = this.final;
     this.render();
     this.body.scrollTop = 0;
     this.dialog.open();
@@ -132,6 +151,10 @@ export class SummaryDialog {
     const s = this.summary;
     if (!s) {
       this.body.replaceChildren();
+      return;
+    }
+    if (isClassic(s)) {
+      this.body.replaceChildren(el('p', 'summary-outcome', this.t(`classic.endReason.${s.endReason}`)), this.renderClassic(s));
       return;
     }
     this.body.replaceChildren(
@@ -180,6 +203,28 @@ export class SummaryDialog {
       this.t('startEnd', this.t('species.female'), s.initial.females, s.final.females),
       this.t('startEnd', this.t('species.wolf'), s.initial.wolves, s.final.wolves),
       this.t('startEnd', this.t('species.dog'), s.initial.dogs, s.final.dogs),
+    ];
+    for (const fact of facts) list.append(el('li', undefined, fact));
+    section.append(list);
+    return section;
+  }
+
+  private renderClassic(s: ClassicSummary): HTMLElement {
+    const { section } = this.section('facts', 'factsTitle', 'classic.countHint');
+    const preset = findPreset(s.rule);
+    const rule = preset ? this.i18n.t(`classic.rules.${preset}`) : s.rule;
+    const percent = (population: number) => Math.round((population * 100) / (s.width * s.height));
+    const list = el('ul', 'summary-facts');
+    const facts = [
+      this.t('classic.rule', rule),
+      this.t('classic.board', s.width, s.height),
+      this.t('classic.generations', s.generations),
+      this.t('classic.born', s.born),
+      this.t('classic.died', s.died),
+      this.t('classic.liveCells', s.initialPopulation, s.finalPopulation),
+      this.t('classic.peak', s.peakPopulation.value, s.peakPopulation.generation),
+      this.t('classic.filled', percent(s.initialPopulation), percent(s.finalPopulation)),
+      this.t(`classic.finalStatus.${s.finalStatus}`),
     ];
     for (const fact of facts) list.append(el('li', undefined, fact));
     section.append(list);
