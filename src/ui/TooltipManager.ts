@@ -151,8 +151,11 @@ export class TooltipManager {
   }
 
   show(entity: Entity, mouseX: number, mouseY: number): void {
-    const content = formatEntityInfo(entity);
+    this.showContent(formatEntityInfo(entity), mouseX, mouseY);
+  }
 
+  /** Show prepared content (e.g. a classic Life cell) near the pointer. */
+  showContent(content: TooltipContent, mouseX: number, mouseY: number): void {
     this.headerElement.textContent = content.header;
     const nodes: Node[] = content.rows.map(renderRow);
     if (content.sectionTitle) {

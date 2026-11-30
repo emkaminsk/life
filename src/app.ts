@@ -20,6 +20,7 @@
  */
 import { createClassicConfigForm } from './classic/ClassicConfigForm';
 import { createClassicSession } from './classic/ClassicSession';
+import { formatClassicCellInfo } from './classic/cellTooltip';
 import type { ClassicSession } from './classic/types';
 import { Board } from './core/Board';
 import type { BoardLayout } from './core/BoardLayout';
@@ -242,11 +243,18 @@ export function createApp(doc: Document = document): App {
   }
 
   // ---------------------------------------------------------------- tooltip (L4)
-  let pointer: { clientX: number; clientY: number } | null = null;
+  const classicCanvas = byId<HTMLCanvasElement>('classicCanvas');
+  let pointer: { clientX: number; clientY: number; classic: boolean } | null = null;
   let tooltipFrame: number | null = null;
 
   function refreshTooltip(): void {
     if (!pointer) return;
+    if (pointer.classic) {
+      const cell = classic.cellInfoAt(pointer.clientX, pointer.clientY);
+      if (cell) tooltip.showContent(formatClassicCellInfo(cell, t), pointer.clientX, pointer.clientY);
+      else tooltip.hide();
+      return;
+    }
     // Content box only: the canvas has a CSS border, and canvas.width is the HiDPI backing store.
     const box = canvas.getBoundingClientRect();
     const content = {
@@ -270,20 +278,34 @@ export function createApp(doc: Document = document): App {
     }
   }
 
-  canvas.addEventListener(
-    'mousemove',
-    (event) => {
-      pointer = { clientX: event.clientX, clientY: event.clientY };
-      if (tooltipFrame === null) {
-        tooltipFrame = requestAnimationFrame(() => {
-          tooltipFrame = null;
-          refreshTooltip();
-        });
-      }
+  function scheduleTooltip(): void {
+    if (tooltipFrame === null) {
+      tooltipFrame = requestAnimationFrame(() => {
+        tooltipFrame = null;
+        refreshTooltip();
+      });
+    }
+  }
+
+  for (const target of [canvas, classicCanvas]) {
+    target.addEventListener(
+      'mousemove',
+      (event) => {
+        pointer = { clientX: event.clientX, clientY: event.clientY, classic: target === classicCanvas };
+        scheduleTooltip();
+      },
+      { signal },
+    );
+    target.addEventListener('mouseleave', clearTooltip, { signal });
+  }
+  // A click toggles a classic cell (the session's own listener ran first): update the prediction.
+  classicCanvas.addEventListener(
+    'pointerdown',
+    () => {
+      if (pointer) scheduleTooltip();
     },
     { signal },
   );
-  canvas.addEventListener('mouseleave', clearTooltip, { signal });
 
   // ---------------------------------------------------------------- game events (M13)
   game.onRoundComplete = () => {
@@ -300,6 +322,7 @@ export function createApp(doc: Document = document): App {
   classic.onRoundComplete = () => {
     if (classic.running()) roundsPerSec.record(classic.getGeneration());
     renderHeader();
+    refreshTooltip();
   };
   classic.onStepComplete = () => controls.handleStepComplete();
   /** True while Finish is ending the game: its summary is final (closing it → config panel). */
@@ -331,7 +354,6 @@ export function createApp(doc: Document = document): App {
   };
 
   // ---------------------------------------------------------------- layout (M12)
-  const classicCanvas = byId<HTMLCanvasElement>('classicCanvas');
   /** Control panel; on phones it is a bar fixed to the bottom of the viewport (index.html CSS). */
   const controlBar = doc.querySelector<HTMLElement>('.controls-panel');
 

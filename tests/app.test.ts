@@ -345,6 +345,35 @@ describe('createApp: start paused, classic mode, challenges', () => {
     expect(byId('round').textContent).toBe('Generation: 0');
   });
 
+  it('classic mode: hovering a cell shows its live neighbours and the next-generation prediction', async () => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      cb(0);
+      return 1;
+    });
+    await app.startGame(getDefaultConfig(), {
+      setupMode: 'random',
+      mode: 'classic',
+      startPaused: true,
+      classic: { width: 10, height: 10, rule: 'B3/S23', start: { kind: 'draw' } },
+    });
+    const info = { x: 4, y: 4, alive: false, neighbours: 3, nextAlive: true, counts: [3] };
+    const cellInfoAt = vi.spyOn(app.classic, 'cellInfoAt').mockReturnValue(info);
+    const tip = byId('entityTooltip');
+    const classicCanvas = byId('classicCanvas');
+    classicCanvas.dispatchEvent(new MouseEvent('mousemove', { clientX: 45, clientY: 45 }));
+    expect(cellInfoAt).toHaveBeenCalledWith(45, 45);
+    expect(tip.style.display).toBe('block');
+    expect(tip.textContent).toContain('Empty cell');
+    expect(tip.textContent).toContain('3 of 8');
+    expect(tip.textContent).toContain('comes to life');
+    // The prediction follows the board: after a generation the tooltip is refreshed.
+    cellInfoAt.mockReturnValue({ ...info, alive: true, neighbours: 1, nextAlive: false, counts: [2, 3] });
+    app.classic.step();
+    expect(tip.textContent).toContain('dies');
+    classicCanvas.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(tip.style.display).toBe('none');
+  });
+
   it('classic mode from the config panel auto-starts; Finish shows its summary, then the config panel', async () => {
     const radio = document.querySelector<HTMLInputElement>('input[name="gameMode"][value="classic"]')!;
     radio.checked = true;

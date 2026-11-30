@@ -26,7 +26,7 @@ const toMask = (digits: string): number => {
   return mask;
 };
 
-const toDigits = (mask: number): number[] => {
+export const toDigits = (mask: number): number[] => {
   const digits: number[] = [];
   for (let n = 0; n <= 8; n++) if (mask & (1 << n)) digits.push(n);
   return digits;
@@ -64,7 +64,7 @@ export function findPreset(text: string): RulePresetId | null {
 export type Translate = (key: string, ...args: (string | number)[]) => string;
 
 /** "exactly 3", "2 or 3", "3, 6, 7 or 8". */
-function listCounts(digits: number[], t: Translate): string {
+export function listCounts(digits: number[], t: Translate): string {
   if (digits.length === 1) return t('classic.explain.exactly', digits[0]);
   return `${digits.slice(0, -1).join(', ')}${t('classic.explain.or')}${digits[digits.length - 1]}`;
 }

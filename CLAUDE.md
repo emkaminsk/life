@@ -84,6 +84,7 @@ src/
 │   ├── rules.ts / patterns.ts # parseRule, RULE_PRESETS; pattern presets as .O grids
 │   ├── ClassicSession.ts # ControllableGame: timer, pointer drawing while paused, panel
 │   ├── ClassicRenderer.ts / ClassicConfigForm.ts # canvas fit(w,h); ConfigPanel plugin
+│   ├── cellTooltip.ts    # formatClassicCellInfo: hover tooltip (live neighbours, next-generation prediction)
 ├── utils/
 │   ├── energy.ts         # Energy states + behaviour modifier table (PRD 3.16)
 │   ├── GenomeUtils.ts    # Random genomes, crossover, mutation, GENE_BOUNDS
